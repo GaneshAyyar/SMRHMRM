@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lorry Entry Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #f5f5f5, #e8f5e9);
+      min-height: 100vh;
+      padding: 30px;
+    }
+
+    .container {
+      background: #fff;
+      padding: 30px 40px;
+      max-width: 800px;
+      margin: auto;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      text-align: center;
+      color: #2e7d32;
+      margin-bottom: 30px;
+    }
+
+    form input, form button, select {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      font-size: 16px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    form input:focus {
+      border-color: #2e7d32;
+      outline: none;
+    }
+
+    button {
+      background-color: #2e7d32;
+      color: white;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #1b5e20;
+    }
+
+    #lorryFilter {
+      margin: 30px 0 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      font-size: 15px;
+    }
+
+    table, th, td {
+      border: 1px solid #ccc;
+    }
+    th, td {
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background-color: #2e7d32;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Lorry Entry Dashboard</h2>
+    <form id="lorryForm">
+      <input type="text" name="lorry_number" placeholder="Lorry Number" required>
+      <input type="text" name="lorry_name" placeholder="Lorry Name" required>
+      <input type="text" name="from_place" placeholder="From" required>
+      <input type="text" name="to_place" placeholder="To" required>
+      <input type="date" name="load_date" required>
+      <input type="number" name="weight" placeholder="Weight (in Tons)" required>
+      <input type="number" name="bag_count" placeholder="Number of Bags" required>
+      <input type="number" name="rate" placeholder="Rate per Ton" required>
+      <button type="submit">Submit Entry</button>
+    </form>
+  
+  </div>
+  <script>
+    const tableBody = document.querySelector("#lorryTable tbody");
+    const lorryFilter = document.getElementById("lorryFilter");
+    document.getElementById("lorryForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const json = Object.fromEntries(formData.entries());
+      json.weight = parseFloat(json.weight);
+      json.bag_count = parseInt(json.bag_count);
+      json.rate = parseFloat(json.rate);
+      json.total = json.weight * json.rate;
+      try {
+        const response = await fetch("http://localhost:3000/api/lorry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(json)
+        });
+        const data = await response.json();
+        alert(data.message);
+        this.reset();
+        fetchEntries(); 
+      } catch (err) {
+        alert("Error submitting data.");
+        console.error(err);
+      }
+    });
+    async function fetchEntries() {
+      try {
+        const response = await fetch("http://localhost:3000/api/lorry");
+        const entries = await response.json();
+        displayTable(entries);
+        updateFilter(entries);
+      } catch (err) {
+        console.error("Failed to fetch entries", err);
+      }
+    }
+    function displayTable(entries) {
+      const selected = lorryFilter.value;
+      tableBody.innerHTML = "";
+      entries.filter(entry => selected === "all" || entry.lorry_number === selected)
+        .forEach(entry => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${entry.lorry_number}</td>
+            <td>${entry.lorry_name}</td>
+            <td>${entry.from_place}</td>
+            <td>${entry.to_place}</td>
+            <td>${entry.load_date}</td>
+            <td>${entry.weight}</td>
+            <td>${entry.bag_count}</td>
+            <td>${entry.rate}</td>
+            <td>${entry.total}</td>
+          `;
+          tableBody.appendChild(row);
+        });
+    }
+    function updateFilter(entries) {
+      const lorryNumbers = [...new Set(entries.map(e => e.lorry_number))];
+      lorryFilter.innerHTML = '<option value="all">All Lorries</option>';
+      lorryNumbers.forEach(num => {
+        const option = document.createElement("option");
+        option.value = num;
+        option.textContent = num;
+        lorryFilter.appendChild(option);
+      });
+    }
+    lorryFilter.addEventListener("change", fetchEntries);
+    fetchEntries();
+  </script>
+
+</body>
+</html>
